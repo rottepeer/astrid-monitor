@@ -1,0 +1,39 @@
+# compose.yaml
+name: astrid
+services:
+  timescaledb:
+    image: timescale/timescaledb:latest-pg18
+    container_name: timescaledb
+    ports:
+      - "5432:5432"
+    volumes:
+      - /var/lib/astrid/timescaledb/data:/pgdata
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
+    environment:
+      - POSTGRES_PASSWORD=password
+      - PGDATA=/pgdata
+    restart: unless-stopped
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    depends_on:
+      - timescaledb
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_DATABASE_WAL=true
+      - GF_DATABASE_SQLITE_BUSY_TIMEOUT=10000
+    restart: unless-stopped
+  sdr:
+    build: .
+    container_name: sdr
+    volumes:
+      - ./src/sdr.py:/app/sdr.py
+    environment:
+      - DB_URL=postgres://postgres:password@timescaledb:5432/postgres
+    devices:
+      - /dev/bus/usb
+    depends_on:
+      - timescaledb
+    restart: unless-stopped
